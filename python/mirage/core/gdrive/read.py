@@ -12,6 +12,7 @@
 # limitations under the License.
 # ========= Copyright 2026 @ Strukto.AI All Rights Reserved. =========
 
+import json
 import posixpath
 
 from mirage.accessor.gdrive import GDriveAccessor
@@ -19,7 +20,7 @@ from mirage.cache.index import IndexCacheStore
 from mirage.core.gdocs.read import read_doc
 from mirage.core.gdrive.readdir import readdir
 from mirage.core.google._client import TokenManager
-from mirage.core.google.drive import download_file
+from mirage.core.google.drive import download_file, get_file_metadata
 from mirage.core.gsheets.read import read_spreadsheet
 from mirage.core.gslides.read import read_presentation
 from mirage.types import PathSpec
@@ -69,4 +70,7 @@ async def read(
         return await read_spreadsheet(accessor.token_manager, result.entry.id)
     if result.entry.resource_type == "gdrive/gslide":
         return await read_presentation(accessor.token_manager, result.entry.id)
+    if result.entry.resource_type == "gdrive/metadata":
+        data = await get_file_metadata(accessor.token_manager, result.entry.id)
+        return json.dumps(data, ensure_ascii=False).encode()
     return await download_file(accessor.token_manager, result.entry.id)

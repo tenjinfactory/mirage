@@ -14,7 +14,8 @@
 
 from mirage.accessor.gdrive import GDriveAccessor
 from mirage.cache.index import IndexCacheStore, IndexEntry
-from mirage.core.google.drive import MIME_TO_EXT, list_files
+from mirage.core.google.drive import (drive_filename, drive_resource_type,
+                                      list_files)
 from mirage.types import PathSpec
 
 
@@ -60,22 +61,9 @@ async def readdir(
     for f in files:
         mime = f.get("mimeType", "")
         name = f["name"]
-        ext = MIME_TO_EXT.get(mime)
-        if ext:
-            filename = f"{name}{ext}"
-        else:
-            filename = name
-        is_dir = mime == "application/vnd.google-apps.folder"
-        if is_dir:
-            rt = "gdrive/folder"
-        elif mime == "application/vnd.google-apps.document":
-            rt = "gdrive/gdoc"
-        elif mime == "application/vnd.google-apps.spreadsheet":
-            rt = "gdrive/gsheet"
-        elif mime == "application/vnd.google-apps.presentation":
-            rt = "gdrive/gslide"
-        else:
-            rt = "gdrive/file"
+        filename = drive_filename(name, mime)
+        rt = drive_resource_type(mime)
+        is_dir = rt == "gdrive/folder"
         owners = f.get("owners", [])
         owners[0] if owners else {}
         entry = IndexEntry(
