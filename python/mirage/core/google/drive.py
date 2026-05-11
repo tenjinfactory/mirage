@@ -23,13 +23,57 @@ FIELDS = ("nextPageToken,"
           "createdTime,modifiedTime,"
           "owners,capabilities/canEdit,parents)")
 
-MIME_TO_EXT = {
+WORKSPACE_MIME_TO_EXT = {
     "application/vnd.google-apps.document": ".gdoc.json",
     "application/vnd.google-apps.spreadsheet": ".gsheet.json",
     "application/vnd.google-apps.presentation": ".gslide.json",
 }
 
-WORKSPACE_MIMES = set(MIME_TO_EXT.keys())
+GOOGLE_APPS_METADATA_MIME_TO_EXT = {
+    "application/vnd.google-apps.drawing": ".gdraw.json",
+    "application/vnd.google-apps.form": ".gform.json",
+    "application/vnd.google-apps.fusiontable": ".gfusiontable.json",
+    "application/vnd.google-apps.jam": ".gjam.json",
+    "application/vnd.google-apps.map": ".gmap.json",
+    "application/vnd.google-apps.script": ".gscript.json",
+    "application/vnd.google-apps.shortcut": ".gshortcut.json",
+    "application/vnd.google-apps.site": ".gsite.json",
+}
+
+MIME_TO_EXT = {
+    **WORKSPACE_MIME_TO_EXT,
+    **GOOGLE_APPS_METADATA_MIME_TO_EXT,
+}
+
+WORKSPACE_MIMES = set(WORKSPACE_MIME_TO_EXT.keys())
+GOOGLE_APPS_METADATA_MIMES = set(GOOGLE_APPS_METADATA_MIME_TO_EXT.keys())
+GOOGLE_APPS_MIME_PREFIX = "application/vnd.google-apps."
+GOOGLE_APPS_METADATA_EXT = ".gdrive.json"
+
+
+def drive_filename(name: str, mime_type: str) -> str:
+    if mime_type == "application/vnd.google-apps.folder":
+        return name
+    ext = MIME_TO_EXT.get(mime_type)
+    if ext:
+        return f"{name}{ext}"
+    if mime_type.startswith(GOOGLE_APPS_MIME_PREFIX):
+        return f"{name}{GOOGLE_APPS_METADATA_EXT}"
+    return name
+
+
+def drive_resource_type(mime_type: str) -> str:
+    if mime_type == "application/vnd.google-apps.folder":
+        return "gdrive/folder"
+    if mime_type == "application/vnd.google-apps.document":
+        return "gdrive/gdoc"
+    if mime_type == "application/vnd.google-apps.spreadsheet":
+        return "gdrive/gsheet"
+    if mime_type == "application/vnd.google-apps.presentation":
+        return "gdrive/gslide"
+    if mime_type.startswith(GOOGLE_APPS_MIME_PREFIX):
+        return "gdrive/metadata"
+    return "gdrive/file"
 
 
 async def list_files(

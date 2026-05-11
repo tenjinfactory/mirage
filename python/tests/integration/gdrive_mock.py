@@ -21,6 +21,7 @@ _FAKE_EXPIRES_IN = 9999999999
 
 _FOLDER_MIME = "application/vnd.google-apps.folder"
 _FILE_MIME = "application/octet-stream"
+_GOOGLE_FORM_MIME = "application/vnd.google-apps.form"
 
 _PATCH_TARGETS = {
     "list_files": [
@@ -36,6 +37,10 @@ _PATCH_TARGETS = {
     ],
     "download_file_stream": [
         "mirage.core.gdrive.stream.download_file_stream",
+    ],
+    "get_file_metadata": [
+        "mirage.core.gdrive.read.get_file_metadata",
+        "mirage.core.gdrive.stream.get_file_metadata",
     ],
 }
 
@@ -72,6 +77,31 @@ class FakeGDrive:
         self._bytes[file_id] = content
         return file_id
 
+    def add_google_app(self,
+                       path: str,
+                       mime_type: str = _GOOGLE_FORM_MIME) -> str:
+        parts = [p for p in path.strip("/").split("/") if p]
+        if not parts:
+            raise ValueError(f"invalid file path: {path}")
+        parent_id = self._ensure_dirs(parts[:-1])
+        name = parts[-1]
+        existing = self._find_child(parent_id, name)
+        if existing is not None:
+            existing["mimeType"] = mime_type
+            existing["modifiedTime"] = self._next_modified_time()
+            return existing["id"]
+        file_id = self._mk_id("g")
+        entry = {
+            "id": file_id,
+            "name": name,
+            "mimeType": mime_type,
+            "quotaBytesUsed": "0",
+            "modifiedTime": "2026-04-16T00:00:00Z",
+            "parents": [parent_id],
+        }
+        self._children[parent_id].append(entry)
+        return file_id
+
     def remove_file(self, path: str) -> None:
         parts = [p for p in path.strip("/").split("/") if p]
         if not parts:
@@ -102,6 +132,13 @@ class FakeGDrive:
         if file_id not in self._bytes:
             raise FileNotFoundError(file_id)
         return self._bytes[file_id]
+
+    def get_metadata(self, file_id: str) -> dict:
+        for children in self._children.values():
+            for c in children:
+                if c["id"] == file_id:
+                    return dict(c)
+        raise FileNotFoundError(file_id)
 
     def has_id(self, file_id: str) -> bool:
         return file_id in self._bytes
@@ -212,12 +249,24 @@ def _build_fakes(registry):
         for i in range(0, len(data), chunk_size):
             yield data[i:i + chunk_size]
 
+    async def fake_get_file_metadata(token_manager, file_id: str) -> dict:
+        fake = _resolve_fake(token_manager, registry)
+        if fake is not None:
+            return fake.get_metadata(file_id)
+        for _, other in registry:
+            try:
+                return other.get_metadata(file_id)
+            except FileNotFoundError:
+                continue
+        raise FileNotFoundError(file_id)
+
     return {
         "refresh": fake_refresh,
         "list_files": fake_list_files,
         "list_all_files": fake_list_all_files,
         "download_file": fake_download_file,
         "download_file_stream": fake_download_file_stream,
+        "get_file_metadata": fake_get_file_metadata,
     }
 
 

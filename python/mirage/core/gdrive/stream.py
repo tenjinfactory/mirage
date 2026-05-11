@@ -12,12 +12,13 @@
 # limitations under the License.
 # ========= Copyright 2026 @ Strukto.AI All Rights Reserved. =========
 
+import json
 from collections.abc import AsyncIterator
 
 from mirage.accessor.gdrive import GDriveAccessor
 from mirage.cache.index import IndexCacheStore
 from mirage.core.gdocs.read import read_doc
-from mirage.core.google.drive import download_file_stream
+from mirage.core.google.drive import download_file_stream, get_file_metadata
 from mirage.core.gsheets.read import read_spreadsheet
 from mirage.core.gslides.read import read_presentation
 from mirage.observe.context import record_stream
@@ -52,6 +53,9 @@ async def read_stream(
         return await read_spreadsheet(accessor.token_manager, result.entry.id)
     if rt == "gdrive/gslide":
         return await read_presentation(accessor.token_manager, result.entry.id)
+    if rt == "gdrive/metadata":
+        data = await get_file_metadata(accessor.token_manager, result.entry.id)
+        return json.dumps(data, ensure_ascii=False).encode()
     return _stream_file(accessor, result.entry.id, path, chunk_size)
 
 

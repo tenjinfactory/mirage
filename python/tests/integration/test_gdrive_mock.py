@@ -12,6 +12,8 @@
 # limitations under the License.
 # ========= Copyright 2026 @ Strukto.AI All Rights Reserved. =========
 
+import json
+
 import pytest
 
 from mirage.resource.gdrive import GoogleDriveConfig, GoogleDriveResource
@@ -62,3 +64,26 @@ async def test_gdrive_mock_grep(gdrive_ws):
     await ws.execute("ls /gd/data")
     r = await ws.execute("grep two /gd/data/numbers.txt")
     assert "two" in (await r.stdout_str())
+
+
+@pytest.mark.asyncio
+async def test_gdrive_google_app_reads_metadata_json():
+    fake = FakeGDrive()
+    fake.add_google_app("AI as Your Co-Thinker - Setup Assistance")
+    config = GoogleDriveConfig(
+        client_id="fake-id",
+        client_secret="fake-secret",
+        refresh_token="fake-refresh",
+    )
+    resource = GoogleDriveResource(config)
+    ws = Workspace({"/gd": resource}, mode=MountMode.READ)
+    path = "/gd/AI as Your Co-Thinker - Setup Assistance.gform.json"
+    with patch_gdrive(fake):
+        r = await ws.execute("ls /gd")
+        assert "AI as Your Co-Thinker - Setup Assistance.gform.json" in (
+            await r.stdout_str())
+
+        r = await ws.execute(f"cat {path!r}")
+        data = json.loads(await r.stdout_str())
+        assert data["name"] == "AI as Your Co-Thinker - Setup Assistance"
+        assert data["mimeType"] == "application/vnd.google-apps.form"
